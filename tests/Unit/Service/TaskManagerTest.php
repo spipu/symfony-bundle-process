@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Spipu\ProcessBundle\Tests\Unit\Service;
 
 use DateTime;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\CoreBundle\Tests\SymfonyMock;
 use Spipu\ProcessBundle\Entity\Task;
 use Spipu\ProcessBundle\Exception\ProcessException;
@@ -22,12 +24,17 @@ class TaskManagerTest extends TestCase
      * @param TestCase $testCase
      * @return TaskManager
      */
-    static public function getService(TestCase $testCase): TaskManager
-    {
+    static public function getService(
+        TestCase $testCase,
+        ?EntityManagerInterface $entityManager = null
+    ): TaskManager {
+        $entityManager = $entityManager ?? SymfonyMock::getEntityManager($testCase);
+
         return new TaskManager(
             StatusTest::getService($testCase),
-            SymfonyMock::getEntityManager($testCase),
-            ModuleConfigurationTest::getService($testCase)
+            $entityManager,
+            ModuleConfigurationTest::getService($testCase),
+            new EntityDirectUpdater($entityManager)
         );
     }
 

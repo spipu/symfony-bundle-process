@@ -16,6 +16,7 @@ namespace Spipu\ProcessBundle\Service;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
+use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\ProcessBundle\Entity\Log as ProcessLog;
 use Spipu\ProcessBundle\Entity\Task as ProcessTask;
 use Spipu\ProcessBundle\Exception\ProcessException;
@@ -28,6 +29,7 @@ use Throwable;
 class Logger implements LoggerProcessInterface
 {
     private EntityManagerInterface $entityManager;
+    private EntityDirectUpdater $entityDirectUpdater;
     private ?MailManager $mailer;
     private array $messages = [];
     private ?ProcessLog $model = null;
@@ -39,9 +41,11 @@ class Logger implements LoggerProcessInterface
 
     public function __construct(
         EntityManagerInterface $entityManager,
+        EntityDirectUpdater $entityDirectUpdater,
         ?MailManager $mailer = null
     ) {
         $this->entityManager = $entityManager;
+        $this->entityDirectUpdater = $entityDirectUpdater;
         $this->mailer = $mailer;
     }
 
@@ -133,17 +137,37 @@ class Logger implements LoggerProcessInterface
 
         $this->model->setContent(json_encode($this->messages));
 
+        $isAlreadyClosed = !$this->entityManager->isOpen();
+
         try {
             $this->entityManager->flush();
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            $isSaved = $this->saveModelDirectly();
+
+            // The error that closed the entity manager has already been thrown.
+            if ($isSaved && $isAlreadyClosed) {
+                return;
+            }
+
+            throw $e;
+        }
+    }
+
+    private function saveModelDirectly(): bool
+    {
+        try {
+            $this->entityDirectUpdater->update($this->model, ['content', 'status', 'progress']);
+        } catch (Throwable $e) {
             echo "FATAL ERROR DURING ENTITY MANAGER FLUSH!!!\n";
             echo "Log Content\n";
             echo "============================\n";
             print_r($this->messages);
             echo "============================\n";
 
-            throw $e;
+            return false;
         }
+
+        return true;
     }
 
     public function emergency(string|Stringable $message, array $context = []): void

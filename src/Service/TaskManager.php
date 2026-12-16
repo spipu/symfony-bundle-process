@@ -16,6 +16,8 @@ namespace Spipu\ProcessBundle\Service;
 use DateInterval;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\EntityManagerClosed;
+use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\ProcessBundle\Entity\Task;
 use Spipu\ProcessBundle\Exception\ProcessException;
 
@@ -26,15 +28,41 @@ class TaskManager
     private Status $status;
     private EntityManagerInterface $entityManager;
     private ModuleConfiguration $moduleConfiguration;
+    private EntityDirectUpdater $entityDirectUpdater;
 
     public function __construct(
         Status $status,
         EntityManagerInterface $entityManager,
-        ModuleConfiguration $moduleConfiguration
+        ModuleConfiguration $moduleConfiguration,
+        EntityDirectUpdater $entityDirectUpdater
     ) {
         $this->status = $status;
         $this->entityManager = $entityManager;
         $this->moduleConfiguration = $moduleConfiguration;
+        $this->entityDirectUpdater = $entityDirectUpdater;
+    }
+
+    /**
+     * The status of a task must be saved even if the entity manager has been closed by an error
+     */
+    public function save(Task $task): void
+    {
+        try {
+            $this->entityManager->persist($task);
+            $this->entityManager->flush();
+        } catch (EntityManagerClosed) {
+            $this->entityDirectUpdater->update(
+                $task,
+                [
+                    'status',
+                    'progress',
+                    'tryNumber',
+                    'tryLastAt',
+                    'tryLastMessage',
+                    'canBeRerunAutomatically',
+                ]
+            );
+        }
     }
 
     /**

@@ -19,6 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use Spipu\CoreBundle\Exception\AsynchronousCommandException;
 use Spipu\CoreBundle\Service\AsynchronousCommand;
+use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\ProcessBundle\Entity\Task;
 use Spipu\ProcessBundle\Entity\Process;
 use Spipu\ProcessBundle\Exception\InputException;
@@ -29,6 +30,7 @@ use Throwable;
 
 /**
  * Class Manager
+ * @SuppressWarnings(PMD.ExcessiveParameterList)
  * @SuppressWarnings(PMD.CouplingBetweenObjects)
  * @SuppressWarnings(PMD.ExcessiveClassComplexity)
  */
@@ -43,6 +45,7 @@ class ProcessManager
     private FileManagerInterface $fileManager;
     private ProcessBuilder $processBuilder;
     private TaskManager $taskManager;
+    private EntityDirectUpdater $entityDirectUpdater;
     private ?LoggerOutputInterface $loggerOutput = null;
 
     public function __construct(
@@ -54,7 +57,8 @@ class ProcessManager
         ModuleConfiguration $moduleConfiguration,
         FileManagerInterface $fileManager,
         ProcessBuilder $processBuilder,
-        TaskManager $taskManager
+        TaskManager $taskManager,
+        EntityDirectUpdater $entityDirectUpdater
     ) {
         $this->configReader = $configReader;
         $this->logger = $logger;
@@ -65,6 +69,7 @@ class ProcessManager
         $this->fileManager = $fileManager;
         $this->processBuilder = $processBuilder;
         $this->taskManager = $taskManager;
+        $this->entityDirectUpdater = $entityDirectUpdater;
     }
 
     public function getConfigReader(): ConfigReader
@@ -393,8 +398,7 @@ class ProcessManager
             }
 
             $task->setStatus($status);
-            $this->entityManager->persist($task);
-            $this->entityManager->flush();
+            $this->taskManager->save($task);
         }
     }
 
@@ -433,7 +437,13 @@ class ProcessManager
         Throwable $exception,
         bool $rerun
     ): void {
+        $pendingException = $this->entityDirectUpdater->flushOrClose();
+
         $logger->critical((string) $exception);
+
+        if ($pendingException !== null && $pendingException->getMessage() !== $exception->getMessage()) {
+            $logger->critical('The pending changes of the step can not be saved: ' . $pendingException->getMessage());
+        }
 
         $logger->warning(
             sprintf(

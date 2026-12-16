@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Spipu\ProcessBundle\Tests\Unit\Service;
 
 use Doctrine\DBAL\Exception\NoKeyValue AS DbalException;
+use Doctrine\ORM\Exception\EntityManagerClosed;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionObject;
+use Spipu\CoreBundle\Entity\EntityInterface;
+use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\CoreBundle\Tests\SymfonyMock;
 use Spipu\ProcessBundle\Entity\Log as ProcessLog;
 use Spipu\ProcessBundle\Exception\ProcessException;
@@ -37,7 +40,7 @@ class LoggerTest extends TestCase
                 }
             );
 
-        return new Logger($entityManager, $mailManager);
+        return new Logger($entityManager, new EntityDirectUpdater($entityManager), $mailManager);
     }
 
     public function testNotInit(): void
@@ -68,7 +71,13 @@ class LoggerTest extends TestCase
             ->method('flush')
             ->willThrowException($expectedException);
 
-        $logger = new Logger($entityManager, null);
+        $entityDirectUpdater = $this->createMock(EntityDirectUpdater::class);
+        $entityDirectUpdater
+            ->expects($this->once())
+            ->method('update')
+            ->willThrowException(new DbalException('Fake DBAL Exception on direct update'));
+
+        $logger = new Logger($entityManager, $entityDirectUpdater, null);
 
         $foundException = null;
         try {
@@ -110,6 +119,52 @@ class LoggerTest extends TestCase
         unset($foundResult[7], $foundResult[8], $foundResult[9], $foundResult[10]);
 
         $this->assertSame($expectedResult, $foundResult);
+    }
+
+    public function testClosedEntityManagerOnFlush(): void
+    {
+        $isClosed = false;
+        $updates = [];
+
+        $entityManager = SymfonyMock::getEntityManager($this);
+        $entityManager
+            ->method('persist')
+            ->willReturnCallback(
+                function (object $model): void {
+                    (new ReflectionObject($model))->getProperty('id')->setValue($model, 1);
+                }
+            );
+        $entityManager
+            ->method('flush')
+            ->willReturnCallback(
+                function () use (&$isClosed): void {
+                    if ($isClosed) {
+                        throw EntityManagerClosed::create();
+                    }
+                }
+            );
+
+        $entityDirectUpdater = $this->createMock(EntityDirectUpdater::class);
+        $entityDirectUpdater
+            ->method('update')
+            ->willReturnCallback(
+                function (EntityInterface $entity, array $fields) use (&$updates): void {
+                    $updates[] = [$entity, $fields];
+                }
+            );
+
+        $logger = new Logger($entityManager, $entityDirectUpdater, null);
+        $logger->init('test', 1, null);
+        $this->assertCount(0, $updates);
+
+        $isClosed = true;
+        $this->expectOutputString('');
+        $logger->critical('The error');
+        $logger->finish(Status::FAILED);
+
+        $this->assertCount(2, $updates);
+        $this->assertSame([$logger->getModel(), ['content', 'status', 'progress']], $updates[1]);
+        $this->assertSame(Status::FAILED, $logger->getModel()->getStatus());
     }
 
     public function testOk(): void

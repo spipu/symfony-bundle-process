@@ -82,6 +82,10 @@ The `LoggerInterface` extends `Psr\Log\LoggerInterface` and provides all standar
 
 To fail a process, throw a `Spipu\ProcessBundle\Exception\StepException`.
 
+If a step fails during a Doctrine `flush()`, the entity manager is closed. The log and the task are then saved with direct SQL queries, so the process is still marked as failed with the original error. If the changes left pending by a failed step can not be saved, this second error is added to the log.
+
+Any transaction left open by a failed step, whatever the error, is rolled back, and its pending changes are not saved.
+
 To stop execution early **without** marking the process as failed (e.g. a graceful early exit), throw a `Spipu\ProcessBundle\Exception\StopExecutionException`. The process will be marked as finished and a warning will be logged.
 
 ## Reporting Progress
