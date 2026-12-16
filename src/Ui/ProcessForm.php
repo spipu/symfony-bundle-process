@@ -15,11 +15,11 @@ namespace Spipu\ProcessBundle\Ui;
 
 use DateTime;
 use DateTimeInterface;
+use Spipu\CoreBundle\Entity\EntityInterface;
 use Spipu\ProcessBundle\Entity\Process\Input;
 use Spipu\ProcessBundle\Service\ConfigReader;
 use Spipu\ProcessBundle\Service\InputsFactory;
 use Spipu\ProcessBundle\Service\ReportManager;
-use Spipu\UiBundle\Entity\EntityInterface;
 use Spipu\UiBundle\Entity\Form\Field;
 use Spipu\UiBundle\Entity\Form\FieldSet;
 use Spipu\UiBundle\Entity\Form\Form;
