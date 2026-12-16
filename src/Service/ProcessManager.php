@@ -139,7 +139,7 @@ class ProcessManager
             );
 
             throw $e;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->manageExecuteError(
                 $process,
                 $logger,

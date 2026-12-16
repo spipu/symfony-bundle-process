@@ -17,13 +17,13 @@ use DateInterval;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
-use Exception;
 use Spipu\ProcessBundle\Entity\Task;
 use Spipu\ProcessBundle\Event\WaitingTasksEvent;
 use Spipu\ProcessBundle\Repository\LogRepository;
 use Spipu\ProcessBundle\Repository\TaskRepository;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Throwable;
 
 /**
  * @SuppressWarnings(PMD.CouplingBetweenObjects)
@@ -152,7 +152,7 @@ class CronManager
         try {
             $process = $this->processManager->loadFromTask($task);
             $this->processManager->execute($process);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             // We do not need to log anything, all is already done in the process manager.
             $output->writeln('  <error>Error</error> - Task #' . $task->getId() . ' - ' . $e->getMessage());
             return false;

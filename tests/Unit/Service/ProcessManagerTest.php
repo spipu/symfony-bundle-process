@@ -12,17 +12,22 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Spipu\CoreBundle\Service\AsynchronousCommand;
 use Spipu\CoreBundle\Tests\SymfonyMock;
+use Spipu\ProcessBundle\Entity\Process\Parameters;
+use Spipu\ProcessBundle\Entity\Process\ParametersInterface;
 use Spipu\ProcessBundle\Entity\Process\Process;
+use Spipu\ProcessBundle\Entity\Process\Step;
 use Spipu\ProcessBundle\Entity\Task;
 use Spipu\ProcessBundle\Exception\InputException;
 use Spipu\ProcessBundle\Exception\ProcessException;
 use Spipu\ProcessBundle\Service\FileManagerInterface;
 use Spipu\ProcessBundle\Service\Logger;
+use Spipu\ProcessBundle\Service\LoggerInterface;
 use Spipu\ProcessBundle\Service\LoggerOutput;
 use Spipu\ProcessBundle\Service\ProcessBuilder;
 use Spipu\ProcessBundle\Service\ProcessManager;
 use Spipu\ProcessBundle\Service\ReportManager;
 use Spipu\ProcessBundle\Service\Status;
+use Spipu\ProcessBundle\Step\StepInterface;
 use Spipu\ProcessBundle\Tests\SpipuProcessMock;
 use Spipu\ProcessBundle\Tests\Unit\Entity\Process\ProcessTest;
 
@@ -231,6 +236,42 @@ class ProcessManagerTest extends TestCase
             $manager->execute($process);
         } catch (\Exception $e) {
             $this->assertSame(1, $process->getTask()->getTryNumber());
+            $this->assertSame(Status::FAILED, $process->getTask()->getStatus());
+            $this->assertSame(false, $process->getTask()->getCanBeRerunAutomatically());
+            throw $e;
+        }
+    }
+
+    public function testExecuteWithPhpError(): void
+    {
+        $step = new class implements StepInterface {
+            public function execute(ParametersInterface $parameters, LoggerInterface $logger): mixed
+            {
+                throw new \TypeError('The PHP Error !');
+            }
+        };
+
+        $manager = static::getService($this);
+        $other = $manager->load('other');
+        $other->getInputs()->set('generic_exception', true);
+
+        $process = new Process(
+            $other->getCode(),
+            $other->getName(),
+            $other->getOptions(),
+            $other->getInputs(),
+            $other->getParameters(),
+            [new Step('error', $step, new Parameters(), false)]
+        );
+        $process->setTask($other->getTask());
+
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('The PHP Error !');
+        try {
+            $manager->execute($process);
+        } catch (\TypeError $e) {
+            $this->assertSame(1, $process->getTask()->getTryNumber());
+            $this->assertSame('The PHP Error !', $process->getTask()->getTryLastMessage());
             $this->assertSame(Status::FAILED, $process->getTask()->getStatus());
             $this->assertSame(false, $process->getTask()->getCanBeRerunAutomatically());
             throw $e;
