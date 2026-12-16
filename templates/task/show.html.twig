@@ -24,6 +24,9 @@
 {% endblock %}
 
 {% block body %}
+    {% if processConfig is null %}
+        <div class="alert alert-warning">{{ 'spipu.process.error.unknown_process'|trans }}</div>
+    {% endif %}
     <div class="row">
         <div class="col-12 col-lg-6 col-xl-4">
             <div class="card mb-3">
@@ -115,7 +118,7 @@
                     {% endfor %}
                 </table>
             </div>
-            {% if processConfig.options.process_lock %}
+            {% if processConfig is not null and processConfig.options.process_lock %}
             <div class="card mb-3">
                 <div class="card-header fw-bold">{{ 'spipu.process.field.process.locks'|trans }}</div>
                 <table class="table table-sm mb-0">

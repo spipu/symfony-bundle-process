@@ -111,9 +111,11 @@ class TaskController extends AbstractController
             return $this->redirectToRoute('spipu_process_admin_task_show', ['id' => $resource->getId()]);
         }
 
-        $processConfig = $configReader->getProcessDefinition($resource->getCode());
+        // The process of an old task may have been removed from the configuration.
+        $isProcessExists = $configReader->isProcessExists($resource->getCode());
+        $processConfig = ($isProcessExists ? $configReader->getProcessDefinition($resource->getCode()) : null);
         $canKill  = $this->status->canKill($resource->getStatus()) && $this->configuration->hasTaskCanKill();
-        $canRerun = $this->status->canRerun($resource->getStatus());
+        $canRerun = $isProcessExists && $this->status->canRerun($resource->getStatus());
 
         return $this->render(
             '@SpipuProcess/task/show.html.twig',
@@ -149,6 +151,11 @@ class TaskController extends AbstractController
 
         if (!$this->status->canRerun($resource->getStatus())) {
             $this->addFlashTrans('danger', 'spipu.process.error.rerun');
+            return $redirect;
+        }
+
+        if (!$processManager->getConfigReader()->isProcessExists($resource->getCode())) {
+            $this->addFlashTrans('danger', 'spipu.process.error.unknown_process');
             return $redirect;
         }
 

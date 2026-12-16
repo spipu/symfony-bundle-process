@@ -106,6 +106,7 @@ spipu:
         error:
             execute: "L'exécution est désactivée dans la configuration du module"
             rerun: "Cette tâche ne peut pas être relancée dans son état actuel"
+            unknown_process: "Le traitement de cette tâche n'existe plus : elle ne peut pas être relancée"
             kill: "Cette tâche ne peut pas être arrêtée dans son état actuel"
             kill_host: "Cette tâche tourne sur un autre hôte : elle ne peut être arrêtée que depuis cet hôte, ou depuis n'importe quel hôte une fois son PID non vu pendant le délai configuré dans process.task.pid_not_seen_fail_after"
             disable: "Cette action a été désactivée dans la configuration de l'application"
