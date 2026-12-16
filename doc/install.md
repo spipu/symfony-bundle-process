@@ -111,6 +111,8 @@ Intended to be scheduled as a regular cron job. Accepts one required argument:
 | `cleanup` | Remove old finished task records and logs |
 | `check-pid` | Verify running tasks still have a live PID; mark orphans as failed. Also dispatch `WaitingTasksEvent` if tasks are still waiting in `created` status (see `process.task.waiting_alert_after`). Accepts the `--is-child` option, see below |
 
+If a task fails during `rerun`, the error is displayed and the next task is executed. But if the error closed the Doctrine entity manager (failed `flush()`, transaction left open), `rerun` stops: the remaining tasks are executed by the next run.
+
 The PID of a task is saved with the host executing it, and only in CLI context (a task executed directly from a web request has no PID).
 
 `check-pid` checks the PID of the running tasks of its own host: if the process is alive, its "last seen" date is updated, otherwise the task is marked as failed. By default, the host is considered as the **main** one, and it also marks as failed the running tasks of the **other hosts** whose PID has not been seen for more than `process.task.pid_not_seen_fail_after` minutes: their host may no longer exist (AWS spot instance, new container with a new hostname, ...) and can not check them anymore. These tasks are not re-run automatically.

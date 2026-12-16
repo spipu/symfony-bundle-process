@@ -106,6 +106,10 @@ class CronManager
                 $output->writeln(sprintf('  => Stop execution, less than %d seconds available', $securityTime));
                 break;
             }
+            if (!$this->entityManager->isOpen()) {
+                $output->writeln('  => Stop execution, the entity manager has been closed by the previous error');
+                break;
+            }
             $this->rerunWaitingTask($output, $taskKey + 1, $taskId);
         }
 
