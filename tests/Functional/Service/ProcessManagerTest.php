@@ -27,6 +27,7 @@ use Spipu\ProcessBundle\Entity\Process\ParametersInterface;
 use Spipu\ProcessBundle\Entity\Process\Process;
 use Spipu\ProcessBundle\Entity\Process\Step;
 use Spipu\ProcessBundle\Entity\Task;
+use Spipu\ProcessBundle\Exception\ProcessException;
 use Spipu\ProcessBundle\Service\LoggerInterface;
 use Spipu\ProcessBundle\Service\ProcessManager;
 use Spipu\ProcessBundle\Service\Status;
@@ -74,6 +75,18 @@ class ProcessManagerTest extends AbstractFunctionalTestCase
                 },
                 ORMInvalidArgumentException::class,
                 'A new entity was found through the relationship',
+            ],
+            'flush error ignored by the step' => [
+                static function (EntityManagerInterface $entityManager): void {
+                    try {
+                        $entityManager->persist(self::getInvalidTask());
+                        $entityManager->flush();
+                    } catch (Throwable) {
+                        return;
+                    }
+                },
+                ProcessException::class,
+                'The entity manager has been closed by an error ignored by the step [fail]',
             ],
             'other exception in an unfinished transaction' => [
                 static function (EntityManagerInterface $entityManager): void {

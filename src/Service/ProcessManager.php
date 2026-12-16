@@ -366,6 +366,12 @@ class ProcessManager
         $result = $stepProcessor->execute($step->getParameters(), $logger);
         $deltaTime = microtime(true) - $startTime;
 
+        if (!$this->entityManager->isOpen()) {
+            throw new ProcessException(
+                sprintf('The entity manager has been closed by an error ignored by the step [%s]', $step->getCode())
+            );
+        }
+
         $message = 'Step executed in ' . number_format($deltaTime, 3, '.', '') . ' s';
         $this->reportManager->addProcessReportMessage($process, $message);
         $this->reportManager->addReportToStep($stepProcessor, null);

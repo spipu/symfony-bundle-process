@@ -45,6 +45,7 @@ class ProcessManagerTest extends TestCase
         $mainParameters = MainParametersTest::getMainParameters($testCase);
 
         $entityManager = SymfonyMock::getEntityManager($testCase);
+        $entityManager->method('isOpen')->willReturn(true);
         $entityManager
             ->method('persist')
             ->willReturnCallback(
