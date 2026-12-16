@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Spipu\CoreBundle\Service\AsynchronousCommand;
+use Spipu\CoreBundle\Service\ConnectionQuoterFactory;
 use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\CoreBundle\Tests\SymfonyMock;
 use Spipu\ProcessBundle\Entity\Process\Parameters;
@@ -91,7 +92,7 @@ class ProcessManagerTest extends TestCase
             $fileManager,
             $processBuilder,
             TaskManagerTest::getService($testCase, $entityManager),
-            new EntityDirectUpdater($entityManager)
+            new EntityDirectUpdater($entityManager, new ConnectionQuoterFactory())
         ];
 
         if ($isCliContext === null) {

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Spipu\ProcessBundle\Tests\Functional\Service;
 
 use Closure;
+use DateTime;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMInvalidArgumentException;
@@ -34,6 +35,7 @@ use Spipu\ProcessBundle\Service\Status;
 use Spipu\ProcessBundle\Step\StepInterface;
 use Spipu\ProcessBundle\Tests\Functional\AbstractFunctionalTestCase;
 use Throwable;
+use TypeError;
 
 #[AllowMockObjectsWithoutExpectations]
 #[CoversClass(ProcessManager::class)]
@@ -151,6 +153,96 @@ class ProcessManagerTest extends AbstractFunctionalTestCase
         if ($additionalLog !== null) {
             $this->assertStringContainsString($additionalLog, $logMessages);
         }
+    }
+
+    public static function notStartedProvider(): array
+    {
+        return [
+            'entity manager closed' => [
+                static function (EntityManagerInterface $entityManager): void {
+                    $entityManager->close();
+                },
+                'the entity manager is closed',
+            ],
+            'transaction in progress' => [
+                static function (EntityManagerInterface $entityManager): void {
+                    $entityManager->getConnection()->beginTransaction();
+                },
+                'a database transaction is in progress',
+            ],
+        ];
+    }
+
+    #[DataProvider('notStartedProvider')]
+    public function testTaskIsNotStarted(Closure $prepare, string $message): void
+    {
+        $isExecuted = false;
+        $process = $this->getProcess(
+            static function () use (&$isExecuted): void {
+                $isExecuted = true;
+            }
+        );
+        $processManager = self::getContainer()->get(ProcessManager::class);
+        $processManager->scheduleExecution($process, new DateTime());
+
+        $connection = $this->getEntityManager()->getConnection();
+        $prepare($this->getEntityManager());
+        $transactionLevel = $connection->getTransactionNestingLevel();
+
+        $foundException = null;
+        try {
+            $processManager->execute($process);
+        } catch (Throwable $e) {
+            $foundException = $e;
+        }
+
+        $this->assertSame($transactionLevel, $connection->getTransactionNestingLevel());
+        if ($transactionLevel > 0) {
+            $connection->rollBack();
+        }
+
+        $status = $connection->fetchOne(
+            'SELECT status FROM spipu_process_task WHERE id = ?',
+            [$process->getTask()->getId()]
+        );
+        $this->assertFalse($isExecuted);
+        $this->assertSame(Status::CREATED, $status);
+        $this->assertInstanceOf(ProcessException::class, $foundException);
+        $this->assertStringContainsString($message, $foundException->getMessage());
+    }
+
+    public function testTaskIsFailedEvenIfAnAlertListenerFails(): void
+    {
+        self::getContainer()->get('event_dispatcher')->addListener(
+            'spipu.process.log.failed',
+            static function (): void {
+                throw new TypeError('The listener error');
+            }
+        );
+        $process = $this->getProcess(
+            static function (): void {
+                throw new RuntimeException('The step error');
+            }
+        );
+
+        $foundException = null;
+        try {
+            self::getContainer()->get(ProcessManager::class)->execute($process);
+        } catch (Throwable $e) {
+            $foundException = $e;
+        }
+
+        $this->assertInstanceOf(RuntimeException::class, $foundException);
+        $this->assertSame('The step error', $foundException->getMessage());
+        $this->assertSame(Status::FAILED, $process->getTask()->getStatus());
+
+        $log = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT * FROM spipu_process_log WHERE id = ?',
+            [$process->getLogId()]
+        );
+        $this->assertSame(Status::FAILED, $log['status']);
+        $this->assertStringContainsString('The step error', $log['content']);
+        $this->assertStringContainsString('The listener error', $log['content']);
     }
 
     private static function getInvalidTask(): Task

@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionObject;
 use Spipu\CoreBundle\Entity\EntityInterface;
+use Spipu\CoreBundle\Service\ConnectionQuoterFactory;
 use Spipu\CoreBundle\Service\EntityDirectUpdater;
 use Spipu\CoreBundle\Tests\SymfonyMock;
 use Spipu\ProcessBundle\Entity\Log as ProcessLog;
@@ -40,7 +41,7 @@ class LoggerTest extends TestCase
                 }
             );
 
-        return new Logger($entityManager, new EntityDirectUpdater($entityManager), $mailManager);
+        return new Logger($entityManager, new EntityDirectUpdater($entityManager, new ConnectionQuoterFactory()), $mailManager);
     }
 
     public function testNotInit(): void

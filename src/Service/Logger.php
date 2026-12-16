@@ -120,7 +120,7 @@ class Logger implements LoggerProcessInterface
             $this->warning('A technical alert email will been sent');
             try {
                 $this->mailer->sendAlert($this->getModel(), $this->lastException);
-            } catch (Exception $e) {
+            } catch (Throwable $e) {
                 $this->critical(' => ERROR when sending the email');
                 $this->critical((string) $e);
             }

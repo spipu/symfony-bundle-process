@@ -113,6 +113,16 @@ class ProcessManager
 
     public function execute(Process\Process $process, ?callable $initCallback = null): mixed
     {
+        if (!$this->entityManager->isOpen()) {
+            throw new ProcessException('This process can not be executed, because the entity manager is closed');
+        }
+
+        if ($this->entityManager->getConnection()->isTransactionActive()) {
+            throw new ProcessException(
+                'This process can not be executed, because a database transaction is in progress'
+            );
+        }
+
         $blockingTaskId = $this->getBlockingTaskId($process);
         if ($blockingTaskId !== null) {
             throw new ProcessException(
