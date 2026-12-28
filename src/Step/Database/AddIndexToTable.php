@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Spipu\ProcessBundle\Step\Database;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Exception;
 use Spipu\ProcessBundle\Entity\Process\ParametersInterface;
 use Spipu\ProcessBundle\Service\LoggerInterface;
@@ -66,8 +67,15 @@ class AddIndexToTable extends AbstractDatabase
 
     private function hasIndex(Connection $connection, string $tablename, string $indexName): bool
     {
+        $platform = $connection->getDatabasePlatform();
+        $isQualified = str_contains($tablename, '.');
+
+        if ($isQualified && ($platform instanceof AbstractMySQLPlatform)) {
+            return $this->hasMySqlIndex($connection, $tablename, $indexName);
+        }
+
         $schemaName = null;
-        if (str_contains($tablename, '.') && $connection->getDatabasePlatform()->supportsSchemas()) {
+        if ($isQualified && $platform->supportsSchemas()) {
             [$schemaName, $tablename] = explode('.', $tablename, 2);
         }
 
@@ -79,5 +87,23 @@ class AddIndexToTable extends AbstractDatabase
         }
 
         return false;
+    }
+
+    /**
+     * On MySQL, the DBAL schema manager only reads the current database.
+     */
+    private function hasMySqlIndex(Connection $connection, string $tablename, string $indexName): bool
+    {
+        [$databaseName, $tablename] = explode('.', $tablename, 2);
+
+        $query = '
+            SELECT COUNT(*)
+            FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = ?
+            AND TABLE_NAME = ?
+            AND INDEX_NAME = ?
+        ';
+
+        return (int) $connection->fetchOne($query, [$databaseName, $tablename, $indexName]) > 0;
     }
 }
