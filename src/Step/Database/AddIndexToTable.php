@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Spipu\ProcessBundle\Step\Database;
 
+use Doctrine\DBAL\Connection;
 use Exception;
 use Spipu\ProcessBundle\Entity\Process\ParametersInterface;
 use Spipu\ProcessBundle\Service\LoggerInterface;
@@ -34,9 +35,7 @@ class AddIndexToTable extends AbstractDatabase
         $indexName = md5($tablename . '_' . implode('_', $fields));
 
         // Look at if the index already exists.
-        $schema = $connection->createSchemaManager();
-        $list = $schema->listTableIndexes($tablename);
-        if (array_key_exists($indexName, $list)) {
+        if ($this->hasIndex($connection, $tablename, $indexName)) {
             $logger->warning(' => The index already exists');
             return false;
         }
@@ -63,5 +62,22 @@ class AddIndexToTable extends AbstractDatabase
         $logger->debug(' => The index has been created');
 
         return true;
+    }
+
+    private function hasIndex(Connection $connection, string $tablename, string $indexName): bool
+    {
+        $schemaName = null;
+        if (str_contains($tablename, '.') && $connection->getDatabasePlatform()->supportsSchemas()) {
+            [$schemaName, $tablename] = explode('.', $tablename, 2);
+        }
+
+        $indexes = $connection->createSchemaManager()->introspectTableIndexesByQuotedName($tablename, $schemaName);
+        foreach ($indexes as $index) {
+            if ($index->getObjectName()->getIdentifier()->getValue() === $indexName) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
