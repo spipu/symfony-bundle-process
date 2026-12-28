@@ -53,7 +53,6 @@ class ProcessManagerTest extends TestCase
                 function (object $model): void {
                     $refObject = new \ReflectionObject($model);
                     $refProperty = $refObject->getProperty('id');
-                    $refProperty->setAccessible(true);
                     $refProperty->setValue($model, 1);
                 }
             );
@@ -422,7 +421,6 @@ class ProcessManagerTest extends TestCase
 
         $refObject = new \ReflectionObject($manager);
         $refProperty = $refObject->getProperty('entityManager');
-        $refProperty->setAccessible(true);
         $entityManager = $refProperty->getValue($manager);
         $connection = $entityManager->getConnection();
 
@@ -456,7 +454,6 @@ class ProcessManagerTest extends TestCase
 
         $refObject = new \ReflectionObject($manager);
         $refProperty = $refObject->getProperty('entityManager');
-        $refProperty->setAccessible(true);
         $entityManager = $refProperty->getValue($manager);
         $connection = $entityManager->getConnection();
 
@@ -483,7 +480,6 @@ class ProcessManagerTest extends TestCase
         $task->setInputs(json_encode([]));
         $refObject = new \ReflectionObject($task);
         $refProperty = $refObject->getProperty('id');
-        $refProperty->setAccessible(true);
         $refProperty->setValue($task, 42);
 
         $process = $manager->loadFromTask($task);
@@ -498,7 +494,6 @@ class ProcessManagerTest extends TestCase
 
         $refObject = new \ReflectionObject($manager);
         $refProperty = $refObject->getProperty('entityManager');
-        $refProperty->setAccessible(true);
         $entityManager = $refProperty->getValue($manager);
         $connection = $entityManager->getConnection();
 
@@ -534,7 +529,6 @@ class ProcessManagerTest extends TestCase
 
         $refObject = new \ReflectionObject($manager);
         $refProperty = $refObject->getProperty('entityManager');
-        $refProperty->setAccessible(true);
         $entityManager = $refProperty->getValue($manager);
         $connection = $entityManager->getConnection();
 

@@ -63,7 +63,6 @@ class CallRest implements StepInterface
                 'message' => 'Not Found',
             ];
         }
-        curl_close($curl);
 
         if (!is_null($error)) {
             throw new CallRestException($error['message'], $error['code']);

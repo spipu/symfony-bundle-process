@@ -36,7 +36,6 @@ class LoggerTest extends TestCase
                 function (object $model): void {
                     $refObject = new ReflectionObject($model);
                     $refProperty = $refObject->getProperty('id');
-                    $refProperty->setAccessible(true);
                     $refProperty->setValue($model, 1);
                 }
             );
@@ -63,7 +62,6 @@ class LoggerTest extends TestCase
                 function (object $model): void {
                     $refObject = new ReflectionObject($model);
                     $refProperty = $refObject->getProperty('id');
-                    $refProperty->setAccessible(true);
                     $refProperty->setValue($model, 1);
                 }
             );
